@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HyperOS V11 Fixed</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; color: white; font-family: sans-serif;
+            overflow: hidden; touch-action: none;
+        }
+
+        .wallpaper {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(160deg, #1e1b4b, #312e81);
+            z-index: 1; transition: transform 0.6s cubic-bezier(0.3, 1, 0.2, 1);
+        }
+
+        /* Главный контейнер страниц */
+        #launcher-viewport {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; overflow-x: auto; display: flex;
+            scroll-snap-type: x mandatory;
+            transition: transform 0.6s cubic-bezier(0.3, 1, 0.2, 1), filter 0.5s;
+        }
+        #launcher-viewport::-webkit-scrollbar { display: none; }
+
+        .page {
+            min-width: 100vw; height: 100vh;
+            scroll-snap-align: start;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 20px; position: relative;
+        }
+
+        .clock { margin: 60px auto 30px; font-size: 80px; font-weight: 200; pointer-events: none; }
+
+        /* Сетка иконок - самое важное, что кликается */
+        .apps-grid { 
+            display: grid; grid-template-columns: repeat(4, 1fr); 
+            gap: 25px; width: 100%; max-width: 400px;
+            pointer-events: auto; /* Явное разрешение кликов */
+        }
+
+        .app-item { 
+            display: flex; flex-direction: column; align-items: center; 
+            cursor: pointer; position: relative; z-index: 50;
+        }
+
+        .icon { 
+            width: 62px; height: 62px; border-radius: 18px; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 32px; box-shadow: 0 8px 20px rgba(0,0,0,0.4); 
+            pointer-events: none; /* Чтобы клик шел на app-item */
+        }
+
+        .app-label { margin-top: 8px; font-size: 11px; opacity: 0.8; pointer-events: none; }
+
+        /* Док */
+        .dock {
+            position: fixed; bottom: 100px; left: 5%; width: 90%;
+            height: 85px; background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(25px); border-radius: 28px;
+            display: flex; justify-content: space-around; align-items: center;
+            z-index: 100; pointer-events: auto;
+        }
+
+        /* Навигация */
+        .nav-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 60px;
+            background: rgba(0,0,0,0.85); display: flex;
+            justify-content: space-around; align-items: center; z-index: 5000;
+        }
+        .nav-key { width: 70px; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; }
+
+        /* ОКНО ПРИЛОЖЕНИЯ - БЕЗ ПРОЗРАЧНОСТИ */
+        #app-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 4000; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            opacity: 1; transform: scale(0); border-radius: 40px;
+            transition: transform 0.5s cubic-bezier(0.3, 1, 0.2, 1), border-radius 0.5s;
+            pointer-events: none; overflow: hidden;
+        }
+        #app-overlay.active { display: flex; transform: scale(1); border-radius: 0px; pointer-events: auto; }
+    </style>
+</head>
+<body>
+
+<div class="wallpaper" id="bg"></div>
+
+<div id="launcher-viewport">
+    <div class="page">
+        <div class="clock" id="time">00:00</div>
+        <div class="apps-grid">
+            <div class="app-item" onpointerdown="openApp(this, 'Настройки', '⚙️', '#455a64')">
+                <div class="icon" style="background: #546e7a;">⚙️</div>
+                <div class="app-label">Настройки</div>
+            </div>
+            <div class="app-item" onpointerdown="openApp(this, 'Галерея', '🖼️', '#1a237e')">
+                <div class="icon" style="background: #3f51b5;">🖼️</div>
+                <div class="app-label">Галерея</div>
+            </div>
+            <div class="app-item" onpointerdown="openApp(this, 'Telegram', '✈️', '#0088cc')">
+                <div class="icon" style="background: #0088cc;">✈️</div>
+                <div class="app-label">Telegram</div>
+            </div>
+            <div class="app-item" onpointerdown="openApp(this, 'YouTube', '📺', '#c62828')">
+                <div class="icon" style="background: #f44336;">📺</div>
+                <div class="app-label">YouTube</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="page">
+        <div class="clock" style="font-size: 40px;">Приложения</div>
+        <div class="apps-grid">
+            <div class="app-item" onpointerdown="openApp(this, 'Калькулятор', '➕', '#37474f')">
+                <div class="icon" style="background: #455a64;">➕</div>
+                <div class="app-label">Калькулятор</div>
+            </div>
+            <div class="app-item" onpointerdown="openApp(this, 'Погода', '☀️', '#0277bd')">
+                <div class="icon" style="background: #03a9f4;">☀️</div>
+                <div class="app-label">Погода</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="dock">
+    <div class="app-item" onpointerdown="openApp(this, 'Телефон', '📞', '#2e7d32')">
+        <div class="icon" style="background: #43a047;">📞</div>
+    </div>
+    <div class="app-item" onpointerdown="openApp(this, 'Браузер', '🌐', '#1565c0')">
+        <div class="icon" style="background: #fff; color: #1565c0;">🌐</div>
+    </div>
+</div>
+
+<div class="nav-bar">
+    <div class="nav-key">▢</div>
+    <div class="nav-key" onpointerdown="closeApp()">◯</div>
+    <div class="nav-key" onpointerdown="closeApp()">◁</div>
+</div>
+
+<div id="app-overlay">
+    <h1 id="ov-name">App</h1>
+    <div id="ov-icon" style="font-size: 100px; margin-top: 30px;"></div>
+</div>
+
+<script>
+    function clock() {
+        const d = new Date();
+        document.getElementById('time').innerText = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+    }
+    setInterval(clock, 1000); clock();
+
+    const viewport = document.getElementById('launcher-viewport');
+    const overlay = document.getElementById('app-overlay');
+    const bg = document.getElementById('bg');
+    let savedOrigin = "center center";
+
+    function openApp(el, name, icon, color) {
+        // Останавливаем всплытие, чтобы скролл не дергался
+        const rect = el.getBoundingClientRect();
+        savedOrigin = `${rect.left + rect.width/2}px ${rect.top + rect.height/2}px`;
+        
+        overlay.style.transformOrigin = savedOrigin;
+        overlay.style.backgroundColor = color;
+        document.getElementById('ov-name').innerText = name;
+        document.getElementById('ov-icon').innerText = icon;
+
+        overlay.style.display = 'flex';
+        
+        requestAnimationFrame(() => {
+            overlay.classList.add('active');
+            viewport.style.transform = "scale(0.94)";
+            viewport.style.filter = "blur(12px)";
+            bg.style.transform = "scale(1.1)";
+        });
+    }
+
+    function closeApp() {
+        if (!overlay.classList.contains('active')) return;
+        overlay.style.transformOrigin = savedOrigin;
+        overlay.classList.remove('active');
+        viewport.style.transform = "scale(1)";
+        viewport.style.filter = "blur(0px)";
+        bg.style.transform = "scale(1)";
+        setTimeout(() => {
+            if (!overlay.classList.contains('active')) overlay.style.display = 'none';
+        }, 500);
+    }
+</script>
+
+</body>
+</html>
